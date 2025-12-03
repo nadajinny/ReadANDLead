@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { Link, useNavigate } from 'react-router-dom';
 import { listNeighborSummaries, type NeighborPostSummary } from '../api/neighbor';
+import { me as fetchMe } from '../api/auth'; // ✅ 추가
 
 const Wrap = styled.div`
   max-width: 1040px;
@@ -77,14 +78,23 @@ export default function Neighbors() {
   const [posts, setPosts] = useState<NeighborPostSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>('');
+  const [myName, setMyName] = useState<string>(''); // ✅ 추가
   const nav = useNavigate();
 
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
+        // 1. 로그인 사용자 정보 먼저 가져오기
+        const profile = await fetchMe().catch(() => null);
+        if (!alive) return;
+
+        if (profile) setMyName(profile.display_name || profile.email || '');
+
+        // 2. 글 목록 불러오기 (항상 전체 공개 목록)
         const r = await listNeighborSummaries();
         if (!alive) return;
+
         setPosts(Array.isArray(r) ? r : []);
         setError('');
       } catch (err) {
@@ -102,7 +112,6 @@ export default function Neighbors() {
     <Wrap>
       <Head>
         <H1>이웃의 책여행 따라가기</H1>
-        {/* ✅ 글쓰기: 항상 SPA 경로로 이동 */}
         <WriteBtn onClick={() => nav('/neighbors/new')}>글 쓰기</WriteBtn>
       </Head>
 
@@ -116,7 +125,7 @@ export default function Neighbors() {
         <Grid>
           {posts.map((p) => (
             <Card key={p.id} to={`/neighbors/${p.id}`}>
-              {p.cover && <Thumb src={p.cover} alt={p.title} />}
+              {p.cover && <Thumb src={p.cover} alt={p.title} loading="lazy" decoding="async" />}
               <Body>
                 <CardTitle>{p.title}</CardTitle>
                 <CardMeta>
